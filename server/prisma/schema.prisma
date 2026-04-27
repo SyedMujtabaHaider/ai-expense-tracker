@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AlertType {
+  NEAR_LIMIT
+  EXCEEDED
+  UNUSUAL
+}
+
+model User {
+  id             String     @id @default(uuid())
+  name           String
+  email          String     @unique
+  password       String
+  aiApiKey       String?
+  aiModel        String?    @default("gpt-4o-mini")
+  aiSystemPrompt String?
+  expenses       Expense[]
+  budgets        Budget[]
+  alerts         Alert[]
+  categories     Category[]
+  refreshTokens  RefreshToken[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  tokenHash String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revokedAt DateTime?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String
+  icon      String?
+  isDefault Boolean   @default(false)
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenses  Expense[]
+  budgets   Budget[]
+
+  @@index([userId])
+  @@unique([userId, name])
+}
+
+model Expense {
+  id         String   @id @default(uuid())
+  amount     Float
+  note       String?
+  date       DateTime
+  userId     String
+  categoryId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, date])
+  @@index([categoryId])
+}
+
+model Budget {
+  id         String    @id @default(uuid())
+  limit      Float
+  month      Int
+  year       Int
+  userId     String
+  categoryId String?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId, year, month])
+  @@unique([userId, year, month, categoryId])
+}
+
+model Alert {
+  id        String    @id @default(uuid())
+  message   String
+  type      AlertType
+  isRead    Boolean   @default(false)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
